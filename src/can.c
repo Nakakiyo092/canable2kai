@@ -585,6 +585,15 @@ struct CanBitrateCfg can_get_nominal_bitrate_cfg(void)
     return can_bit_cfg_nominal;
 }
 
+// Get the actual time quanta clock in Hz (FDCAN kernel clock / ClockDivider).
+// It differs from CAN_ROOT_CLOCK_MHZ if the clock setup and the macro are out of sync.
+uint32_t can_get_tq_clock_hz(void)
+{
+    // ClockDivider: 0 = divide by 1, n = divide by 2 * n
+    uint32_t divider = (hfdcan1.Init.ClockDivider == FDCAN_CLOCK_DIV1) ? 1 : 2 * hfdcan1.Init.ClockDivider;
+    return HAL_RCCEx_GetPeriphCLKFreq(RCC_PERIPHCLK_FDCAN) / divider;
+}
+
 // Set filter for standard CAN ID
 // Code and mask entries outside the valid range are left unchanged.
 HAL_StatusTypeDef can_set_filter1_std(FunctionalState state, uint32_t code, uint32_t mask)
