@@ -471,50 +471,55 @@ HAL_StatusTypeDef can_set_nominal_bitrate(enum CanBitrateNominal bitrate)
         return HAL_ERROR;
     }
 
-    // Set default bitrate 125kbps at 80% sampling point (80 tq per bit)
-    can_bit_cfg_nominal.prescaler = 8;
-    can_bit_cfg_nominal.sjw = 16;
-    can_bit_cfg_nominal.time_seg1 = 63;
-    can_bit_cfg_nominal.time_seg2 = 16;
+    // Build the timing in a local variable, and store it only for a valid bitrate,
+    // so that a rejected command leaves the current timing unchanged.
+    // Start from 125kbps at 80% sampling point (80 tq per bit)
+    struct CanBitrateCfg cfg;
+    cfg.prescaler = 8;
+    cfg.sjw = 16;
+    cfg.time_seg1 = 63;
+    cfg.time_seg2 = 16;
 
     switch (bitrate)
     {
     case CAN_BITRATE_10K:
-        can_bit_cfg_nominal.prescaler = 100;
+        cfg.prescaler = 100;
         break;
     case CAN_BITRATE_20K:
-        can_bit_cfg_nominal.prescaler = 50;
+        cfg.prescaler = 50;
         break;
     case CAN_BITRATE_50K:
-        can_bit_cfg_nominal.prescaler = 20;
+        cfg.prescaler = 20;
         break;
     case CAN_BITRATE_100K:
-        can_bit_cfg_nominal.prescaler = 10;
+        cfg.prescaler = 10;
         break;
     case CAN_BITRATE_125K:
         break;
     case CAN_BITRATE_250K:
-        can_bit_cfg_nominal.prescaler = 4;
+        cfg.prescaler = 4;
         break;
     case CAN_BITRATE_500K:
-        can_bit_cfg_nominal.prescaler = 2;
+        cfg.prescaler = 2;
         break;
     case CAN_BITRATE_800K:
         // 100 tq per bit
-        can_bit_cfg_nominal.prescaler = 1;
-        can_bit_cfg_nominal.sjw = 20;
-        can_bit_cfg_nominal.time_seg1 = 79;
-        can_bit_cfg_nominal.time_seg2 = 20;
+        cfg.prescaler = 1;
+        cfg.sjw = 20;
+        cfg.time_seg1 = 79;
+        cfg.time_seg2 = 20;
         break;
     case CAN_BITRATE_1000K:
-        can_bit_cfg_nominal.prescaler = 1;
+        cfg.prescaler = 1;
         break;
     case CAN_BITRATE_83K:
-        can_bit_cfg_nominal.prescaler = 12;
+        cfg.prescaler = 12;
         break;
     default:
         return HAL_ERROR;
     }
+
+    can_bit_cfg_nominal = cfg;
 
     return HAL_OK;
 }
@@ -528,35 +533,40 @@ HAL_StatusTypeDef can_set_data_bitrate(enum CanBitrateData bitrate)
         return HAL_ERROR;
     }
 
-    // Set default bitrate 2M at 50% sampling point (20 tq per bit)
-    can_bit_cfg_data.prescaler = 2;
-    can_bit_cfg_data.sjw = 9;
-    can_bit_cfg_data.time_seg1 = 9;
-    can_bit_cfg_data.time_seg2 = 10;
+    // Build the timing in a local variable, and store it only for a valid bitrate,
+    // so that a rejected command leaves the current timing unchanged.
+    // Start from 2M at 50% sampling point (20 tq per bit)
+    struct CanBitrateCfg cfg;
+    cfg.prescaler = 2;
+    cfg.sjw = 9;
+    cfg.time_seg1 = 9;
+    cfg.time_seg2 = 10;
 
     switch (bitrate)
     {
     case CAN_DATA_BITRATE_500K:
-        can_bit_cfg_data.prescaler = 8;
+        cfg.prescaler = 8;
         break;
     case CAN_DATA_BITRATE_1M:
-        can_bit_cfg_data.prescaler = 4;
+        cfg.prescaler = 4;
         break;
     case CAN_DATA_BITRATE_2M:
         break;
     case CAN_DATA_BITRATE_4M:
-        can_bit_cfg_data.prescaler = 1;
+        cfg.prescaler = 1;
         break;
     case CAN_DATA_BITRATE_5M:
         // 16 tq per bit
-        can_bit_cfg_data.prescaler = 1;
-        can_bit_cfg_data.sjw = 7;
-        can_bit_cfg_data.time_seg1 = 7;
-        can_bit_cfg_data.time_seg2 = 8;
+        cfg.prescaler = 1;
+        cfg.sjw = 7;
+        cfg.time_seg1 = 7;
+        cfg.time_seg2 = 8;
         break;
     default:
         return HAL_ERROR;
     }
+
+    can_bit_cfg_data = cfg;
 
     return HAL_OK;
 }
