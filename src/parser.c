@@ -25,6 +25,7 @@
 #include "led.h"
 #include "nvm.h"
 #include "parser.h"
+#include "usb_device.h"
 #define SLCAN_VERSION       "VL2K0"
 #define SLCAN_VERSION_DETAIL "v: hardware=\"CANable2.0\", software=\"" GIT_VERSION "\", url=\"" GIT_REMOTE "\"\r"
 #define SLCAN_RET_OK    ((uint8_t*)"\r")
@@ -56,6 +57,7 @@ static void psr_parse_str_filter_mask(uint8_t *buf, uint8_t len);
 static void psr_parse_str_version(uint8_t *buf, uint8_t len);
 static void psr_parse_str_can_info(uint8_t *buf, uint8_t len);
 static void psr_parse_str_number(uint8_t *buf, uint8_t len);
+static void psr_parse_str_unique_id(uint8_t *buf, uint8_t len);
 static void psr_parse_str_status(uint8_t *buf, uint8_t len);
 static void psr_parse_str_auto_startup(uint8_t *buf, uint8_t len);
 #ifdef DEBUG
@@ -115,9 +117,13 @@ void psr_parse_str(uint8_t *buf, uint8_t len)
     case 'i':
         psr_parse_str_can_info(buf, len);
         return;
-    // Get serial number
+    // Get or set serial number
     case 'N':
         psr_parse_str_number(buf, len);
+        return;
+    // Get unique ID of the hardware
+    case 'n':
+        psr_parse_str_unique_id(buf, len);
         return;
     // Read status flags
     case 'F':
@@ -904,7 +910,7 @@ void psr_parse_str_can_info(uint8_t *buf, uint8_t len)
     return;
 }
 
-// Get serial number
+// Get or set serial number
 void psr_parse_str_number(uint8_t *buf, uint8_t len)
 {
     if (len == 1)
@@ -939,6 +945,40 @@ void psr_parse_str_number(uint8_t *buf, uint8_t len)
         buf_enqueue_cdc(SLCAN_RET_ERR, SLCAN_RET_LEN);
         return;
     }
+}
+
+// Get unique ID of the hardware
+void psr_parse_str_unique_id(uint8_t *buf, uint8_t len)
+{
+    UNUSED(buf);
+
+    // Check command length (read only)
+    if (len != 1)
+    {
+        buf_enqueue_cdc(SLCAN_RET_ERR, SLCAN_RET_LEN);
+        return;
+    }
+
+    // "n: uid=0xXXXXXXXXXXXXXXXXXXXXXXXX, usb_serial=\"XXXXXXXXXXXXXXXXXXXXXXXX\", dev_id=0xXXX\r"
+
+    // The USB serial number exactly as presented to the host.
+    // It is a UTF-16 string holding only ASCII characters.
+    uint16_t usb_serial_utf16[USB_SERIAL_LEN];
+    char usb_serial[USB_SERIAL_LEN + 1];
+    size_t usb_serial_len = usb_get_serial(usb_serial_utf16, USB_SERIAL_LEN);
+    for (size_t i = 0; i < usb_serial_len; i++)
+        usb_serial[i] = (char)usb_serial_utf16[i];
+    usb_serial[usb_serial_len] = '\0';
+
+    uint8_t* idstr = buf_reserve_cdc_dest(SLCAN_MTU);
+    if (idstr == NULL) return;
+
+    // The 96-bit unique ID is written as a number, the most significant word first.
+    uint16_t written = (uint16_t)snprintf_((char*)idstr, SLCAN_MTU - 1, "n: uid=0x%08lX%08lX%08lX, usb_serial=\"%s\", dev_id=0x%03lX\r",
+                                           (unsigned long)HAL_GetUIDw2(), (unsigned long)HAL_GetUIDw1(), (unsigned long)HAL_GetUIDw0(),
+                                           usb_serial, (unsigned long)HAL_GetDEVID());
+
+    buf_commit_cdc_dest(written);
 }
 
 // Read status flags

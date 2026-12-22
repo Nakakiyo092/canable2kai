@@ -20,6 +20,12 @@
 #ifndef USB_DEVICE_H
 #define USB_DEVICE_H
 
+#include <stddef.h>
+#include <stdint.h>
+
+#define USB_SERIAL_LEN      24U     // Characters of the USB serial number (unique device ID in hex)
+
 void MX_USB_Device_Init(void);
+size_t usb_get_serial(uint16_t *str, size_t max_chars);
 
 #endif // USB_DEVICE_H
