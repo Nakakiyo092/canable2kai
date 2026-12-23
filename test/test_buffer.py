@@ -301,13 +301,16 @@ class BufferTestCase(unittest.TestCase):
         does not raise F bit 0, even when the CDC Tx buffer is nearly full.
 
         Method (internal loopback at S8):
-        One write of z[CR] x 96, v[CR] x 6 and t1000[CR] arrives as four USB
+        One write of z[CR] x 96, some v[CR] and t1000[CR] arrives as four USB
         packets. The replies of the first packet go in flight and those of
         the second wait behind them, so the replies of the third (32 z
-        replies, 3,488 bytes) and the fourth (6 v replies, 516 bytes, and
-        the ACK of the frame) stay in the head slot of the CDC Tx buffer:
-        about 4,005 bytes of 4,096. A report needs a free space of SLCAN_MTU
-        (165 bytes), so it cannot be reserved while the frame loops back.
+        replies, 3,488 bytes) and the fourth (the v replies and the ACK of
+        the frame) stay in the head slot of the CDC Tx buffer (4,096 bytes).
+        A report needs a free space of SLCAN_MTU (165 bytes). The length of
+        the v reply depends on the project and the version, so it is measured
+        first, and the number of v[CR] is the smallest one that leaves less
+        than that. All the replies still fit, but a report cannot be reserved
+        while the frame loops back.
 
         - Reference, with the Tx event report on (z0002): the Tx event is
           discarded and F bit 0 is raised. This confirms that the head slot
@@ -316,7 +319,12 @@ class BufferTestCase(unittest.TestCase):
           F00.
         """
         #self.dut.print_on = True
-        burst = b"z\r" * 96 + b"v\r" * 6 + b"t1000\r"
+        SLCAN_MTU = 165
+        self.dut.send(b"v\r")
+        v_len = len(self.dut.receive())
+        self.assertGreater(v_len, 1, "No v reply")
+        free = 4096 - 32 * 109      # Free space of the head slot after 32 z replies
+        burst = b"z\r" * 96 + b"v\r" * ((free - SLCAN_MTU) // v_len + 1) + b"t1000\r"
         self.dut.send(b"S8\r")
         self.assertEqual(self.dut.receive(), b"\r")
 

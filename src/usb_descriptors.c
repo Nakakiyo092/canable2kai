@@ -20,6 +20,7 @@
 #include <string.h>
 #include "stm32g4xx.h"
 #include "tusb.h"
+#include "usb_device.h"
 
 #define USB_VID                     0x16D0
 #define USB_PID                     0x117E
@@ -29,7 +30,7 @@
 #define USB_CDC_STRING              "CDC Interface"
 
 #define USB_STRING_MAX_CHARS        126     // Limited by bLength (255 bytes)
-#define USB_UID_LEN                 12      // Bytes of the unique device ID
+#define USB_UID_LEN                 (USB_SERIAL_LEN / 2)    // Bytes of the unique device ID
 
 // String descriptor index
 enum
@@ -101,7 +102,7 @@ static char const *string_desc_arr[] =
 static uint16_t desc_str[USB_STRING_MAX_CHARS + 1];
 
 // Serial number: the unique device ID in hex, as done by the tinyUSB board support
-static size_t usb_get_serial(uint16_t *str, size_t max_chars)
+size_t usb_get_serial(uint16_t *str, size_t max_chars)
 {
     static char const nibble_to_hex[] = "0123456789ABCDEF";
     uint8_t const *uid = (uint8_t const *)UID_BASE;

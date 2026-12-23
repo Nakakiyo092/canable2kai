@@ -79,11 +79,12 @@ struct CanTdcLiveState
 // Structure for CAN protocol status and error counters
 struct CanErrorState
 {
-    uint8_t bus_off;        // Copy of BusOff in FDCAN_ProtocolStatus
-    uint8_t err_pssv;       // Copy of ErrorPassive in FDCAN_ProtocolStatus
-    uint8_t tx_err_cnt;     // Copy of TxErrorCnt in FDCAN_ErrorCounters
-    uint8_t rx_err_cnt;     // Copy of RxErrorCnt in FDCAN_ErrorCounters (rx err active) / 128 (rx err passive)
-    uint32_t last_err_code; // Copy of LastErrorCode or DataLastErrorCode in FDCAN_ProtocolStatus
+    uint8_t bus_off;            // Copy of BusOff in FDCAN_ProtocolStatus
+    uint8_t err_pssv;           // Copy of ErrorPassive in FDCAN_ProtocolStatus
+    uint8_t tx_err_cnt;         // Copy of TxErrorCnt in FDCAN_ErrorCounters
+    uint8_t rx_err_cnt;         // Copy of RxErrorCnt in FDCAN_ErrorCounters (rx err active) / 128 (rx err passive)
+    uint32_t onset_err_code;    // LastErrorCode or DataLastErrorCode caught in the error-free state (TEC = REC = 0)
+    uint32_t recent_err_code;   // Latest LastErrorCode or DataLastErrorCode caught since open
 };
 
 // Structure for CAN/FD bitrate configuration
@@ -100,7 +101,13 @@ struct CanBitrateCfg
 
 // CANFD parameter
 #define CAN_MAX_DATALEN                 64U // CAN maximum data length. Must be 64 for canfd.
-#define CAN_ROOT_CLOCK_MHZ              80U // FDCAN kernel clock, reported by the I and i commands
+#define CAN_CLASSIC_MAX_DATALEN         8U  // Data length of a classical data frame with DLC 8..F
+#define CAN_ROOT_CLOCK_MHZ              80U // Time quanta clock (FDCAN kernel clock / ClockDivider)
+
+// The bit timing presets are written for 80 MHz, one of the clocks recommended by CiA (20, 40 or 80 MHz).
+// The sxxyy mapping needs a multiple of 40 MHz to keep its segment factor of 5
+// (one SJA1000 time quantum is 125 ns at BRP = 0).
+_Static_assert(CAN_ROOT_CLOCK_MHZ == 80U, "CAN_ROOT_CLOCK_MHZ must be 80");
 
 // Public variable
 #define CAN_DLC_TO_BYTES_SIZE           16U // Number of entries in can_dlc_to_bytes (DLC 0x0..0xF)
@@ -108,6 +115,7 @@ extern uint8_t can_dlc_to_bytes[];
 
 // Prototypes
 void can_init(void);
+uint8_t can_get_data_bytes(uint32_t frame_type, uint32_t fd_format, uint32_t data_length);
 HAL_StatusTypeDef can_enable(void);
 HAL_StatusTypeDef can_disable(void);
 void can_process(void);
@@ -119,6 +127,7 @@ HAL_StatusTypeDef can_set_nominal_bitrate_cfg(struct CanBitrateCfg bitrate_cfg);
 HAL_StatusTypeDef can_set_data_bitrate_cfg(struct CanBitrateCfg bitrate_cfg);
 struct CanBitrateCfg can_get_nominal_bitrate_cfg(void);
 struct CanBitrateCfg can_get_data_bitrate_cfg(void);
+uint32_t can_get_tq_clock_hz(void);
 
 // Filter functions
 HAL_StatusTypeDef can_set_filter1_std(FunctionalState state, uint32_t code, uint32_t mask);
@@ -141,6 +150,7 @@ HAL_StatusTypeDef can_set_auto_retransmit(FunctionalState state);
 enum CanBusState can_get_bus_state(void);
 struct CanErrorState can_get_error_state(void);
 FunctionalState can_is_tx_enabled(void);
+FunctionalState can_is_timestamp_valid(uint32_t fd_format, uint32_t brs);
 uint32_t can_get_bus_load_ppm(void);
 
 // Cycle time functions
