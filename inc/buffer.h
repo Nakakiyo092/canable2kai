@@ -15,8 +15,8 @@
 // See also: LICENSE in the root of this repository
 ///////////////////////////////////////////////////////////////////////////////
 
-#ifndef USB2CANFDV1_BUFFER_H
-#define USB2CANFDV1_BUFFER_H
+#ifndef CANABLE2KAI_BUFFER_H
+#define CANABLE2KAI_BUFFER_H
 
 #include <stdint.h>
 #include "can.h"
@@ -36,4 +36,4 @@ HAL_StatusTypeDef buf_commit_can_head(void);
 HAL_StatusTypeDef buf_release_can_until(uint8_t marker);
 void buf_clear_can_buffer(void);
 
-#endif // USB2CANFDV1_BUFFER_H
+#endif // CANABLE2KAI_BUFFER_H

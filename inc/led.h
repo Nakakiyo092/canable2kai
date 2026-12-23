@@ -15,8 +15,8 @@
 // See also: LICENSE in the root of this repository
 ///////////////////////////////////////////////////////////////////////////////
 
-#ifndef USB2CANFDV1_LED_H
-#define USB2CANFDV1_LED_H
+#ifndef CANABLE2KAI_LED_H
+#define CANABLE2KAI_LED_H
 
 #include "main.h"
 
@@ -39,4 +39,4 @@ void led_notify_error(void);
 void led_notify_loss(void);
 void led_process(void);     // Writes the LEDs; the functions above only record the request (except led_init)
 
-#endif // USB2CANFDV1_LED_H
+#endif // CANABLE2KAI_LED_H
