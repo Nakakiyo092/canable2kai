@@ -16,6 +16,9 @@ from device_under_test import DeviceUnderTest
 DEVICE_SERIALS = {
     "0x203532463032501900100040": b"3C01",
     "0x203532463032501800590038": b"3C02",
+    "0x203330335330500E005A0053": b"EC01",
+    "0x2034393959425014003A0066": b"EC02",
+    "0x203133553133500E00480027": b"A11E",
 }
 
 # Commands that restore the default setup, in the order they have to be sent.
