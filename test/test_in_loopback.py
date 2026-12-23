@@ -199,13 +199,16 @@ class InLoopbackTestCase(unittest.TestCase):
         rejected command. The two must agree within 10 %. A fall back to the
         default (125 kbps / 2 Mbps) gives a much different interval in every
         case below (for example 896 us instead of 224 us at S6).
+
+        S9 is not used as a rejected command, since its support depends on
+        the project.
         """
         #self.dut.print_on = True
 
         # Nominal bit rate: classical frame, about 112 bit
         tx_frame = b"t55585555555555555555\r"
-        for setting, rejected in ((b"S6\r", b"S9\r"), (b"S6\r", b"SF\r"), (b"S0\r", b"S9\r"),
-                                  (self.dut.nominal_s_cmd(200), b"S9\r")):
+        for setting, rejected in ((b"S6\r", b"SA\r"), (b"S6\r", b"SF\r"), (b"S0\r", b"SA\r"),
+                                  (self.dut.nominal_s_cmd(200), b"SA\r")):
             self.dut.send(setting)
             self.assertEqual(self.dut.receive(), b"\r")
             reference = self.measure_frame_interval_us(tx_frame)
