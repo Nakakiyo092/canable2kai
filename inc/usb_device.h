@@ -17,8 +17,8 @@
 
 // USB device initialization (tinyUSB)
 
-#ifndef USB_DEVICE_H
-#define USB_DEVICE_H
+#ifndef CANABLE2KAI_USB_DEVICE_H
+#define CANABLE2KAI_USB_DEVICE_H
 
 #include <stddef.h>
 #include <stdint.h>
@@ -28,4 +28,4 @@
 void MX_USB_Device_Init(void);
 size_t usb_get_serial(uint16_t *str, size_t max_chars);
 
-#endif // USB_DEVICE_H
+#endif // CANABLE2KAI_USB_DEVICE_H

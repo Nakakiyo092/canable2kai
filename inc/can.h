@@ -15,8 +15,8 @@
 // See also: LICENSE in the root of this repository
 ///////////////////////////////////////////////////////////////////////////////
 
-#ifndef USB2CANFDV1_CAN_H
-#define USB2CANFDV1_CAN_H
+#ifndef CANABLE2KAI_CAN_H
+#define CANABLE2KAI_CAN_H
 
 #include "stm32g4xx_hal.h"
 
@@ -169,4 +169,4 @@ HAL_StatusTypeDef can_set_tdc_manual(uint8_t tdco, uint8_t tdcf);
 struct CanTdcLiveState can_get_tdc_state(void);
 #endif
 
-#endif // USB2CANFDV1_CAN_H
+#endif // CANABLE2KAI_CAN_H

@@ -17,8 +17,8 @@
 
 // tinyUSB configuration
 
-#ifndef TUSB_CONFIG_H
-#define TUSB_CONFIG_H
+#ifndef CANABLE2KAI_TUSB_CONFIG_H
+#define CANABLE2KAI_TUSB_CONFIG_H
 
 // MCU and OS
 #define CFG_TUSB_MCU                OPT_MCU_STM32G4
@@ -41,4 +41,4 @@
 // stays in the application buffer and its overflow is reported by the F flag.
 #define CFG_TUD_CDC_TX_OVERWRITABLE_IF_NOT_CONNECTED 0
 
-#endif // TUSB_CONFIG_H
+#endif // CANABLE2KAI_TUSB_CONFIG_H

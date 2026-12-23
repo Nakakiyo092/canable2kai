@@ -15,8 +15,8 @@
 // See also: LICENSE in the root of this repository
 ///////////////////////////////////////////////////////////////////////////////
 
-#ifndef USB2CANFDV1_GENERATOR_H
-#define USB2CANFDV1_GENERATOR_H
+#ifndef CANABLE2KAI_GENERATOR_H
+#define CANABLE2KAI_GENERATOR_H
 
 #include "stm32g4xx_hal.h"
 
@@ -107,4 +107,4 @@ void gen_raise_error(enum SlcanStatusFlag err);
 void gen_clear_error(void);
 uint8_t gen_get_status_flags(void);
 
-#endif // USB2CANFDV1_GENERATOR_H
+#endif // CANABLE2KAI_GENERATOR_H
