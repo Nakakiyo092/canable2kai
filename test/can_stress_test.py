@@ -12,6 +12,9 @@ By varying --rate the operator can probe the operating envelope: at moderate
 rates the test serves as a long-running endurance check, and at higher rates
 the same harness reveals where loss and bus errors begin to appear.
 
+The maximum main loop cycle time of the DUT during the run is read with the z
+command and reported in the summary. A debug build is not required.
+
 Design inspired by canfdtest.c from the Linux can-utils suite
 (https://github.com/linux-can/can-utils), which uses the same ping/echo plus
 consecutive-byte invariant idea. This file is an independent Python
@@ -24,6 +27,7 @@ Usage example:
 """
 
 import argparse
+import re
 import signal
 import sys
 import threading
@@ -102,6 +106,7 @@ class Stats:
         self.unexpected_at_aux = 0
         self.dut_bells = 0
         self.aux_bells = 0
+        self.cycle_max_us = None    # None if the z command is not supported
 
 
 def build_send_cmd(frame_type, can_id, data):
@@ -133,6 +138,15 @@ def parse_rx(line, frame_type):
         return (can_id, data)
     except (ValueError, UnicodeDecodeError):
         return None
+
+
+def read_cycle_max_us(dev):
+    """Read the maximum main loop cycle time in us since the last read with
+    the z command, which also clears it. Returns None if the reply does not
+    have it."""
+    dev.send(b"z\r")
+    match = re.search(rb"cycle_time_us_ave_max=\[0x[0-9A-F]+, 0x([0-9A-F]+)\]", dev.receive())
+    return int(match.group(1), 16) if match else None
 
 
 def build_ping_payload(seq, payload_len):
@@ -257,6 +271,10 @@ def run_loop(args, dut, aux, stop_flag):
     aux_lines = LineBuffer()
     stop_event = threading.Event()
 
+    # Clear the maximum cycle time before the load. The z command is sent only
+    # here and after the run, so that it does not affect the test.
+    read_cycle_max_us(dut)
+
     threads = [
         threading.Thread(target=_dut_send_thread,
                          args=(args, dut, stats, stop_event),
@@ -308,6 +326,8 @@ def run_loop(args, dut, aux, stop_flag):
                 if cmd:
                     aux.ser.write(cmd)
         time.sleep(0.01)
+
+    stats.cycle_max_us = read_cycle_max_us(dut)
 
     stats.dut_bells = dut_lines.bell_count
     stats.aux_bells = aux_lines.bell_count
@@ -364,6 +384,8 @@ def print_summary(stats, elapsed, dut_f, aux_f, args):
     print(f"  Rejected commands ([BELL]):      DUT={stats.dut_bells}  AUX={stats.aux_bells}")
     print(f"  End-to-end loss:                 {loss} ({pct:.2f} %)")
     print(f"  Actual achieved rate:            {actual_rate:.1f} fps")
+    cycle_max = "not supported" if stats.cycle_max_us is None else f"{stats.cycle_max_us} us"
+    print(f"  Max main loop cycle time (DUT):  {cycle_max}")
     print()
     print(f"  DUT final F: {dut_f}")
     print(f"  AUX final F: {aux_f}")
