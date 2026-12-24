@@ -312,7 +312,7 @@ def run_loop(args, dut, aux, stop_flag, duration, sample_cycle_time=False):
             now = time.monotonic()
             if now >= end:
                 break
-            if now >= next_status:
+            if now >= next_status and not sample_cycle_time:
                 _print_status(stats, now - start)
                 next_status += args.status_interval
             time.sleep(0.05)    # main thread can sleep — workers are hot
@@ -377,7 +377,7 @@ def print_banner(dut, dut_port, aux, aux_port):
     sys.stdout.flush()
 
 
-def measure_cycle_time(args, dut, aux, stop_flag):
+def measure_cycle_time(args, dut, aux, stop_flag, elapsed):
     """Apply the same load as the run for an additional time, and measure the
     main loop cycle time of the DUT with the z command. Returns the
     (average, maximum) in us, or None if it is not available."""
@@ -386,9 +386,8 @@ def measure_cycle_time(args, dut, aux, stop_flag):
     if parse_cycle_time(dut.receive()) is None:
         return None     # Not supported
 
-    print()
-    print(f"Measuring the main loop cycle time under the same load for "
-          f"{CYCLE_TIME_DURATION_S} s. Press Ctrl-C to skip.", flush=True)
+    print(f"  t+{elapsed:6.0f}s  measuring main loop cycle time for "
+          f"{CYCLE_TIME_DURATION_S} s", flush=True)
     stop_flag[0] = False
     stats, _ = run_loop(args, dut, aux, stop_flag, CYCLE_TIME_DURATION_S,
                         sample_cycle_time=True)
@@ -555,7 +554,7 @@ def main():
     aux.send(b"F\r")
     aux_f = aux.receive().rstrip(b"\r").decode("ascii", errors="replace")
 
-    cycle_time = measure_cycle_time(args, dut, aux, stop_flag)
+    cycle_time = measure_cycle_time(args, dut, aux, stop_flag, elapsed)
 
     for dev in (dut, aux):
         dev.send(b"C\r")
