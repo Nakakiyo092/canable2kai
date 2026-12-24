@@ -12,6 +12,11 @@ By varying --rate the operator can probe the operating envelope: at moderate
 rates the test serves as a long-running endurance check, and at higher rates
 the same harness reveals where loss and bus errors begin to appear.
 
+After the run, the same load is applied for an additional time to measure the
+main loop cycle time of the DUT with the z command. It is separated from the
+run, so that the z commands do not affect the result of the run. A debug build
+is not required.
+
 Design inspired by canfdtest.c from the Linux can-utils suite
 (https://github.com/linux-can/can-utils), which uses the same ping/echo plus
 consecutive-byte invariant idea. This file is an independent Python
@@ -24,6 +29,8 @@ Usage example:
 """
 
 import argparse
+import random
+import re
 import signal
 import sys
 import threading
@@ -41,6 +48,12 @@ DEFAULT_Y_INDEX = 5              # data bit rate (Y command index, FD only)
 DEFAULT_RATE_FPS = 100.0
 DEFAULT_DURATION_S = 60
 DEFAULT_STATUS_INTERVAL_S = 10.0
+
+# Additional time after the run to measure the main loop cycle time, and the
+# range of the interval of the z command in it. The interval is random, so that
+# the samples are not synchronized with the pings.
+CYCLE_TIME_DURATION_S = 10
+CYCLE_TIME_INTERVAL_S = (0.05, 0.15)
 
 # CAN-FD DLC encoding for payload lengths above 8 bytes.
 FD_DLC_TO_LEN = {
@@ -102,6 +115,7 @@ class Stats:
         self.unexpected_at_aux = 0
         self.dut_bells = 0
         self.aux_bells = 0
+        self.cycle_times = []       # (average, maximum) in us of each z reply
 
 
 def build_send_cmd(frame_type, can_id, data):
@@ -135,6 +149,13 @@ def parse_rx(line, frame_type):
         return None
 
 
+def parse_cycle_time(reply):
+    """Parse the main loop cycle time in a z[CR] reply. Returns
+    (average, maximum) in us, or None if the reply does not have it."""
+    match = re.search(rb"cycle_time_us_ave_max=\[0x([0-9A-F]+), 0x([0-9A-F]+)\]", reply)
+    return (int(match.group(1), 16), int(match.group(2), 16)) if match else None
+
+
 def build_ping_payload(seq, payload_len):
     """Build a payload whose data[0] rotates with the send counter and
     whose bytes are consecutive (data[i] == data[i-1] + 1 mod 256). The
@@ -163,7 +184,12 @@ def build_echo_cmd_for_ping(line, stats, ping_id, echo_id, frame_type):
 
 def on_dut_received(line, stats, echo_id, frame_type):
     """One complete line on the DUT rx stream. If it is an echo, verify
-    the consecutive-byte invariant."""
+    the consecutive-byte invariant. If it is a z reply, record the cycle
+    time."""
+    cycle_time = parse_cycle_time(line) if line.startswith(b"z:") else None
+    if cycle_time is not None:
+        stats.cycle_times.append(cycle_time)
+        return
     parsed = parse_rx(line, frame_type)
     if parsed is None:
         return
@@ -178,17 +204,22 @@ def on_dut_received(line, stats, echo_id, frame_type):
             return
 
 
-def _dut_send_thread(args, dut, stats, stop_event):
+def _dut_send_thread(args, dut, stats, stop_event, sample_cycle_time):
     """Paced ping sender. Builds batches of pings whose scheduled emit
     time has passed and writes each batch to DUT in one pyserial call.
+    Also sends the z command periodically if sample_cycle_time is set.
     Runs concurrent with _dut_recv_thread so the USB OUT and IN endpoints
     can be active at the same time."""
     period = 1.0 / args.rate
     max_batch = args.max_batch
     next_ping = time.monotonic()
+    next_sample = next_ping + random.uniform(*CYCLE_TIME_INTERVAL_S)
 
     while not stop_event.is_set():
         now = time.monotonic()
+        if sample_cycle_time and now >= next_sample:
+            dut.ser.write(b"z\r")
+            next_sample = now + random.uniform(*CYCLE_TIME_INTERVAL_S)
         ping_batch = []
         while now >= next_ping and len(ping_batch) < max_batch:
             payload = build_ping_payload(stats.pings_sent, args.payload_size)
@@ -235,8 +266,9 @@ def _aux_thread(args, aux, aux_lines, stats, stop_event):
             aux.ser.write(b"".join(echo_batch))
 
 
-def run_loop(args, dut, aux, stop_flag):
-    """Drive the test from three worker threads:
+def run_loop(args, dut, aux, stop_flag, duration, sample_cycle_time=False):
+    """Drive the test for duration seconds (0 = until stop_flag is set) from
+    three worker threads:
 
       - DUT send thread: paced ping output, batched per write.
       - DUT recv thread: drains DUT, runs echo verification.
@@ -259,7 +291,7 @@ def run_loop(args, dut, aux, stop_flag):
 
     threads = [
         threading.Thread(target=_dut_send_thread,
-                         args=(args, dut, stats, stop_event),
+                         args=(args, dut, stats, stop_event, sample_cycle_time),
                          daemon=True, name="dut-send"),
         threading.Thread(target=_dut_recv_thread,
                          args=(args, dut, dut_lines, stats, stop_event),
@@ -272,7 +304,7 @@ def run_loop(args, dut, aux, stop_flag):
         t.start()
 
     start = time.monotonic()
-    end = start + args.duration if args.duration > 0 else float("inf")
+    end = start + duration if duration > 0 else float("inf")
     next_status = start + args.status_interval
 
     try:
@@ -280,7 +312,7 @@ def run_loop(args, dut, aux, stop_flag):
             now = time.monotonic()
             if now >= end:
                 break
-            if now >= next_status:
+            if now >= next_status and not sample_cycle_time:
                 _print_status(stats, now - start)
                 next_status += args.status_interval
             time.sleep(0.05)    # main thread can sleep — workers are hot
@@ -345,7 +377,27 @@ def print_banner(dut, dut_port, aux, aux_port):
     sys.stdout.flush()
 
 
-def print_summary(stats, elapsed, dut_f, aux_f, args):
+def measure_cycle_time(args, dut, aux, stop_flag, elapsed):
+    """Apply the same load as the run for an additional time, and measure the
+    main loop cycle time of the DUT with the z command. Returns the
+    (average, maximum) in us, or None if it is not available."""
+    # Each read clears the cycle time. Discard the value before the load.
+    dut.send(b"z\r")
+    if parse_cycle_time(dut.receive()) is None:
+        return None     # Not supported
+
+    print(f"  t+{elapsed:6.0f}s  measuring main loop cycle time for "
+          f"{CYCLE_TIME_DURATION_S} s", flush=True)
+    stop_flag[0] = False
+    stats, _ = run_loop(args, dut, aux, stop_flag, CYCLE_TIME_DURATION_S,
+                        sample_cycle_time=True)
+    if not stats.cycle_times:
+        return None
+    averages, maximums = zip(*stats.cycle_times)
+    return (sum(averages) / len(averages), max(maximums))
+
+
+def print_summary(stats, elapsed, dut_f, aux_f, cycle_time, args):
     actual_rate = stats.pings_sent / max(elapsed, 0.001)
     loss = stats.pings_sent - stats.echos_seen_at_dut
     pct = 100.0 * loss / stats.pings_sent if stats.pings_sent else 0.0
@@ -367,6 +419,12 @@ def print_summary(stats, elapsed, dut_f, aux_f, args):
     print()
     print(f"  DUT final F: {dut_f}")
     print(f"  AUX final F: {aux_f}")
+    print()
+    print("  Main loop cycle time of DUT (measured after the run):")
+    if cycle_time is None:
+        print("    not available")
+    else:
+        print(f"    ave={cycle_time[0]:.1f} us  max={cycle_time[1]} us")
     print("=" * 70)
 
 
@@ -488,7 +546,7 @@ def main():
     print("Press Ctrl-C to stop early.")
     print()
 
-    stats, elapsed = run_loop(args, dut, aux, stop_flag)
+    stats, elapsed = run_loop(args, dut, aux, stop_flag, args.duration)
 
     # Final F snapshot on each side.
     dut.send(b"F\r")
@@ -496,11 +554,13 @@ def main():
     aux.send(b"F\r")
     aux_f = aux.receive().rstrip(b"\r").decode("ascii", errors="replace")
 
+    cycle_time = measure_cycle_time(args, dut, aux, stop_flag, elapsed)
+
     for dev in (dut, aux):
         dev.send(b"C\r")
         dev.receive()
 
-    print_summary(stats, elapsed, dut_f, aux_f, args)
+    print_summary(stats, elapsed, dut_f, aux_f, cycle_time, args)
 
     dut.close()
     aux.close()
