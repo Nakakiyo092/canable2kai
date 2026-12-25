@@ -15,12 +15,12 @@
 // See also: LICENSE in the root of this repository
 ///////////////////////////////////////////////////////////////////////////////
 
-#ifndef USB2CANFDV1_PARSER_H
-#define USB2CANFDV1_PARSER_H
+#ifndef CANABLE2KAI_PARSER_H
+#define CANABLE2KAI_PARSER_H
 
 #include "generator.h"
 
 // Prototypes
 void psr_parse_str(uint8_t *buf, uint8_t len);
 
-#endif // USB2CANFDV1_PARSER_H
+#endif // CANABLE2KAI_PARSER_H

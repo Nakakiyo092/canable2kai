@@ -15,8 +15,8 @@
 // See also: LICENSE in the root of this repository
 ///////////////////////////////////////////////////////////////////////////////
 
-#ifndef USB2CANFDV1_GENERATOR_H
-#define USB2CANFDV1_GENERATOR_H
+#ifndef CANABLE2KAI_GENERATOR_H
+#define CANABLE2KAI_GENERATOR_H
 
 #include "stm32g4xx_hal.h"
 
@@ -79,6 +79,9 @@ enum SlcanReportFlag
 #define SLCAN_STD_ID_LEN    3U
 #define SLCAN_EXT_ID_LEN    8U
 
+// Max delay from the SOF latch to the report for a reliable timestamp: DLC8 classic @10kbps ~16ms + margin
+#define GEN_TS_LATCH_LIMIT_US   20000U
+
 // Public variables
 extern const uint8_t gen_nibble_to_ascii[];
 
@@ -104,4 +107,4 @@ void gen_raise_error(enum SlcanStatusFlag err);
 void gen_clear_error(void);
 uint8_t gen_get_status_flags(void);
 
-#endif // USB2CANFDV1_GENERATOR_H
+#endif // CANABLE2KAI_GENERATOR_H
