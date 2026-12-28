@@ -471,9 +471,9 @@ class BusErrorFlagTestCase(unittest.TestCase):
         (one USB packet) while the long d frame is still on the bus. The b
         frame fails during the stall. After the stall, the parser handles the
         rest of the packet first, so !7DC reads PSR before the next poll.
-        As in test_bus_error_followed_by_success_in_stall, the round is valid
-        only if the error code was missed (recent_err_code stays NONE), and
-        the test is skipped as inconclusive if no round is valid.
+        A round is valid only if the error code was missed (recent_err_code
+        stays NONE), and the test is skipped as inconclusive if no round is
+        valid.
         """
         #self.dut.print_on = True
         self.open_with_nack(b"z0000\r")    # no report
