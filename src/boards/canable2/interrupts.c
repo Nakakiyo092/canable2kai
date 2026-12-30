@@ -2,7 +2,7 @@
 // interrupts: handle global system interrupts
 //
 
-#include "stm32g4xx_hal.h"
+#include "board.h"
 #include "interrupts.h"
 #include "can.h"
 #include "led.h"

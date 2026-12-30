@@ -131,6 +131,13 @@ void HAL_FDCAN_MspDeInit(FDCAN_HandleTypeDef* fdcanHandle)
 }
 
 /* USER CODE BEGIN 1 */
+// Get the actual time quanta clock in Hz (FDCAN kernel clock / ClockDivider)
+uint32_t fdcan_get_tq_clock_hz(void)
+{
+    // ClockDivider: 0 = divide by 1, n = divide by 2 * n
+    uint32_t divider = (hfdcan1.Init.ClockDivider == FDCAN_CLOCK_DIV1) ? 1 : 2 * hfdcan1.Init.ClockDivider;
+    return HAL_RCCEx_GetPeriphCLKFreq(RCC_PERIPHCLK_FDCAN) / divider;
+}
 
 /* USER CODE END 1 */
 

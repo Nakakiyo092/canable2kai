@@ -18,15 +18,11 @@
 // USB descriptors for tinyUSB (single CDC interface)
 
 #include <string.h>
-#include "stm32g4xx.h"
+#include "board.h"
 #include "tusb.h"
 #include "usb_device.h"
 
-#define USB_VID                     0x16D0
-#define USB_PID                     0x117E
-
-#define USB_MANUFACTURER_STRING     "Openlight Labs"
-#define USB_PRODUCT_STRING          "CANable2" " " GIT_VERSION " " GIT_REMOTE
+#define USB_PRODUCT_STRING          BOARD_USB_PRODUCT " " GIT_VERSION " " GIT_REMOTE
 #define USB_CDC_STRING              "CDC Interface"
 
 #define USB_STRING_MAX_CHARS        126     // Limited by bLength (255 bytes)
@@ -70,8 +66,8 @@ static tusb_desc_device_t const desc_device =
     .bDeviceProtocol    = MISC_PROTOCOL_IAD,
     .bMaxPacketSize0    = CFG_TUD_ENDPOINT0_SIZE,
 
-    .idVendor           = USB_VID,
-    .idProduct          = USB_PID,
+    .idVendor           = BOARD_USB_VID,
+    .idProduct          = BOARD_USB_PID,
     .bcdDevice          = 0x0100,
 
     .iManufacturer      = STRID_MANUFACTURER,
@@ -94,7 +90,7 @@ static uint8_t const desc_configuration[] =
 // String descriptors (LANGID and serial number are generated in the callback)
 static char const *string_desc_arr[] =
 {
-    [STRID_MANUFACTURER] = USB_MANUFACTURER_STRING,
+    [STRID_MANUFACTURER] = BOARD_USB_MANUFACTURER,
     [STRID_PRODUCT]      = USB_PRODUCT_STRING,
     [STRID_CDC]          = USB_CDC_STRING,
 };

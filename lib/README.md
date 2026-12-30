@@ -28,7 +28,7 @@ No modifications.
 Only `Include/`, `Source/` and `LICENSE.md` are kept.
 Tag `v1.2.6` (commit 25664ddc3a7624ae9627ae8c4c672073dc5b2539).
 No modifications.
-`src/system_stm32g4xx.c` and `src/startup_stm32g431xx.s` are copies of the templates in `Source/Templates/`.
+`system_stm32g4xx.c` and `startup_stm32g431xx.s` in `src/boards/canable2/` are copies of the templates in `Source/Templates/`.
 
 ### stm32g4xx_hal_driver
 
@@ -36,7 +36,7 @@ Only `Inc/`, `Src/` and `LICENSE.md` are kept.
 Tag `v1.2.7` (commit f5929f431f9effe45fbe18f5337e4753ced9ac92).
 No modifications.
 The `*_template.c` files in `Src/` are excluded from the build (`cmake/stm32g4.cmake`).
-`inc/stm32g4xx_hal_conf.h` is based on `Inc/stm32g4xx_hal_conf_template.h`.
+`src/boards/canable2/stm32g4xx_hal_conf.h` is based on `Inc/stm32g4xx_hal_conf_template.h`.
 
 ### tinyusb
 

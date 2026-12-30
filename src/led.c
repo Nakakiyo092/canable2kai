@@ -27,7 +27,7 @@
 // The LEDs do not use the status flags of the F command, so reading them does not change the LEDs.
 // See: https://github.com/Nakakiyo092/usb2canfdv1/discussions/214
 
-#include "stm32g4xx_hal.h"
+#include "board.h"
 #include "can.h"
 #include "led.h"
 
