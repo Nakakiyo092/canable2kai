@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        preset: [canable2, canable2-debug]
+        preset: [canable2, canable2-debug, hadoucan]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -47,5 +47,5 @@ jobs:
         run: |
           echo '### ${{ matrix.preset }}' >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
-          arm-none-eabi-size build/${{ matrix.preset }}/canable2.elf >> "$GITHUB_STEP_SUMMARY"
+          arm-none-eabi-size build/${{ matrix.preset }}/*.elf >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"

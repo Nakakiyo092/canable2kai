@@ -89,6 +89,12 @@ cmake --build --preset canable2-debug --target upload
 
 On Linux, dfu-util needs permission to access the device (a udev rule, or running the command with `sudo`).
 
+### Hadou-CAN (in development)
+
+The `hadoucan` preset builds a firmware for Hadou-CAN that only blinks the green LEDs. USB and CAN are not supported yet.
+It is flashed with the same `upload` target through the DFU mode of the Hadou-CAN bootloader, which is not overwritten.
+Flash `hadoucan-fw.bin` in the same way to return to the original firmware.
+
 
 ## Credits
 

@@ -53,22 +53,24 @@ include(cmake/upload.cmake)
 
 find_program(ARM_SIZE arm-none-eabi-size REQUIRED)
 
-add_executable(${FW_NAME}
-    ${BOARD_SOURCES}
-    src/main.c
-    src/usb_descriptors.c
-    src/buffer.c
-    src/can.c
-    src/generator.c
-    src/led.c
-    src/nvm.c
-    src/parser.c
-    ${TINYUSB_DIR}/tusb.c
-    ${TINYUSB_DIR}/common/tusb_fifo.c
-    ${TINYUSB_DIR}/device/usbd.c
-    ${TINYUSB_DIR}/class/cdc/cdc_device.c
-    ${PRINTF_DIR}/printf/printf.c
-)
+add_executable(${FW_NAME} ${BOARD_SOURCES})
+if(NOT BOARD_BRINGUP)
+    target_sources(${FW_NAME} PRIVATE
+        src/main.c
+        src/usb_descriptors.c
+        src/buffer.c
+        src/can.c
+        src/generator.c
+        src/led.c
+        src/nvm.c
+        src/parser.c
+        ${TINYUSB_DIR}/tusb.c
+        ${TINYUSB_DIR}/common/tusb_fifo.c
+        ${TINYUSB_DIR}/device/usbd.c
+        ${TINYUSB_DIR}/class/cdc/cdc_device.c
+        ${PRINTF_DIR}/printf/printf.c
+    )
+endif()
 
 # GIT_VERSION / GIT_REMOTE are regenerated at every build.
 set(GIT_VERSION_HEADER ${CMAKE_BINARY_DIR}/generated/git_version.h)
