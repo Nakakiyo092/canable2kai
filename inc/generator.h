@@ -18,7 +18,7 @@
 #ifndef CANABLE2KAI_GENERATOR_H
 #define CANABLE2KAI_GENERATOR_H
 
-#include "stm32g4xx_hal.h"
+#include "board.h"
 
 // Filter mode
 enum SlcanFilterMode

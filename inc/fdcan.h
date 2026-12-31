@@ -41,6 +41,7 @@ extern FDCAN_HandleTypeDef hfdcan1;
 void MX_FDCAN1_Init(void);
 
 /* USER CODE BEGIN Prototypes */
+uint32_t fdcan_get_tq_clock_hz(void);
 
 /* USER CODE END Prototypes */
 

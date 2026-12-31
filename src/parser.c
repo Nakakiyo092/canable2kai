@@ -19,15 +19,15 @@
 
 #include "printf/printf.h"
 #include <string.h>
-#include "stm32g4xx_hal.h"
+#include "board.h"
 #include "buffer.h"
 #include "can.h"
 #include "led.h"
 #include "nvm.h"
 #include "parser.h"
 #include "usb_device.h"
-#define SLCAN_VERSION       "VL2K0"
-#define SLCAN_VERSION_DETAIL "v: hardware=\"CANable2.0\", software=\"" GIT_VERSION "\", url=\"" GIT_REMOTE "\"\r"
+#define SLCAN_VERSION       "V" BOARD_HW_CODE "K0"
+#define SLCAN_VERSION_DETAIL "v: hardware=\"" BOARD_HW_NAME "\", software=\"" GIT_VERSION "\", url=\"" GIT_REMOTE "\"\r"
 #define SLCAN_RET_OK    ((uint8_t*)"\r")
 #define SLCAN_RET_ERR   ((uint8_t*)"\a")
 #define SLCAN_RET_LEN   1U
@@ -869,6 +869,7 @@ void psr_parse_str_can_info(uint8_t *buf, uint8_t len)
 
     _Static_assert(CAN_ROOT_CLOCK_MHZ <= 0xFF, "CAN clock does not fit in the I reply");
     _Static_assert(CAN_ROOT_CLOCK_MHZ <= 999, "CAN clock does not fit in the i reply");
+    _Static_assert(sizeof(BOARD_MCU_NAME) - 1 == 11, "The i reply has a fixed length");
 
     if (buf[0] == 'I')
     {
@@ -885,9 +886,9 @@ void psr_parse_str_can_info(uint8_t *buf, uint8_t len)
         uint8_t pclk_too_low = (pclk_hz < tq_clock_hz);     // FDCAN requires tq clock <= PCLK
         if (!clock_mismatch && !pclk_too_low)
         {
-            // "i: protocol=\"ISO-CANFD\", clock_mhz=XXX, controller=\"STM32G431CB\"\r" (fixed length: 65)
+            // "i: protocol=\"ISO-CANFD\", clock_mhz=XXX, controller=\"XXXXXXXXXXX\"\r" (fixed length: 65)
             char out[65 + 1];   // + NUL written by snprintf_
-            snprintf_(out, sizeof(out), "i: protocol=\"ISO-CANFD\", clock_mhz=%3u, controller=\"STM32G431CB\"\r",
+            snprintf_(out, sizeof(out), "i: protocol=\"ISO-CANFD\", clock_mhz=%3u, controller=\"" BOARD_MCU_NAME "\"\r",
                       CAN_ROOT_CLOCK_MHZ);
             buf_enqueue_cdc((uint8_t *)out, 65);
         }
@@ -898,7 +899,7 @@ void psr_parse_str_can_info(uint8_t *buf, uint8_t len)
             //                    (clock setup and the macro out of sync).
             // pclk_below_tq_clock_hz: PCLK, if it is lower than the time quanta clock.
             char out[64 + 30 + 35 + 1 + 1];     // + both fields with up to 10 digits, + CR, + NUL
-            int n = snprintf_(out, sizeof(out), "i: protocol=\"ISO-CANFD\", clock_mhz=%3u, controller=\"STM32G431CB\"",
+            int n = snprintf_(out, sizeof(out), "i: protocol=\"ISO-CANFD\", clock_mhz=%3u, controller=\"" BOARD_MCU_NAME "\"",
                               CAN_ROOT_CLOCK_MHZ);
             if (clock_mismatch)
                 n += snprintf_(out + n, sizeof(out) - n, ", clock_mismatch_hz=%lu", (unsigned long)tq_clock_hz);

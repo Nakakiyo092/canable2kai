@@ -17,9 +17,10 @@
 
 // Read and write to non-volatile memory.
 
-#include "stm32g4xx_hal.h"
+#include "board.h"
 #include "can.h"
 #include "nvm.h"
+#include "nvm_storage.h"
 #include "generator.h"
 
 // Memory status
@@ -29,15 +30,18 @@ enum NvmMemoryStatus
     NVM_MEMORY_CLEARED = 0xF    /* Flash memory store 0xFF when cleared */
 };
 
-#define NVM_PAGE_NUMBER_DATA      63U                           /* Page number of data area (see RM0440-5.3.1) */
-#define NVM_ERASE_OK              0xFFFFFFFFU
-#define NVM_ADDR_ORIGIN           0x0801F800U                   /* Start address of data area in flash */
-#define NVM_ADDR_SERIAL_NUMBER    (NVM_ADDR_ORIGIN + 0x000UL)
-#define NVM_ADDR_STP_CONFIG       (NVM_ADDR_ORIGIN + 0x008UL)   /* Auto startup configuration */
-#define NVM_ADDR_STP_NOM_BITRATE  (NVM_ADDR_ORIGIN + 0x010UL)   /* Nominal bitrate at STartuP */
-#define NVM_ADDR_STP_DATA_BITRATE (NVM_ADDR_ORIGIN + 0x018UL)
-#define NVM_ADDR_STP_FILTER_CODE  (NVM_ADDR_ORIGIN + 0x020UL)
-#define NVM_ADDR_STP_FILTER_MASK  (NVM_ADDR_ORIGIN + 0x028UL)
+// Position of each data in the non-volatile memory (in 64-bit words)
+enum NvmIndex
+{
+    NVM_IDX_SERIAL_NUMBER = 0,
+    NVM_IDX_STP_CONFIG,             /* Auto startup configuration */
+    NVM_IDX_STP_NOM_BITRATE,        /* Nominal bitrate at STartuP */
+    NVM_IDX_STP_DATA_BITRATE,
+    NVM_IDX_STP_FILTER_CODE,
+    NVM_IDX_STP_FILTER_MASK,
+
+    NVM_IDX_NUM
+};
 
 // Note: Integrity check relies solely on a 4-bit status nibble. A single bit-flip
 // in the payload will silently pass NVM_IS_WRITTEN. No CRC or checksum is implemented.
@@ -54,18 +58,21 @@ static uint64_t nvm_stp_filter_code_raw;
 static uint64_t nvm_stp_filter_mask_raw;
 
 // Private methods
-static HAL_StatusTypeDef nvm_write_to_flash(void);
+static HAL_StatusTypeDef nvm_write_to_storage(void);
 
 // Read data from non-volatile memory and store it in RAM
 void nvm_init(void)
 {
-    // Read data form flash and store it in private variable (RAM)
-    nvm_serial_number_raw =     *(uint64_t *)NVM_ADDR_SERIAL_NUMBER;
-    nvm_stp_config_raw =        *(uint64_t *)NVM_ADDR_STP_CONFIG;
-    nvm_stp_nom_bitrate_raw =   *(uint64_t *)NVM_ADDR_STP_NOM_BITRATE;
-    nvm_stp_data_bitrate_raw =  *(uint64_t *)NVM_ADDR_STP_DATA_BITRATE;
-    nvm_stp_filter_code_raw =   *(uint64_t *)NVM_ADDR_STP_FILTER_CODE;
-    nvm_stp_filter_mask_raw =   *(uint64_t *)NVM_ADDR_STP_FILTER_MASK;
+    uint64_t data[NVM_IDX_NUM];
+
+    // Read data from the non-volatile memory and store it in private variable (RAM)
+    nvm_storage_read(data, NVM_IDX_NUM);
+    nvm_serial_number_raw =     data[NVM_IDX_SERIAL_NUMBER];
+    nvm_stp_config_raw =        data[NVM_IDX_STP_CONFIG];
+    nvm_stp_nom_bitrate_raw =   data[NVM_IDX_STP_NOM_BITRATE];
+    nvm_stp_data_bitrate_raw =  data[NVM_IDX_STP_DATA_BITRATE];
+    nvm_stp_filter_code_raw =   data[NVM_IDX_STP_FILTER_CODE];
+    nvm_stp_filter_mask_raw =   data[NVM_IDX_STP_FILTER_MASK];
 }
 
 // Get serial number
@@ -88,10 +95,10 @@ HAL_StatusTypeDef nvm_update_serial_number(uint16_t num)
         return HAL_OK;
     }
 
-    // Write to the flash
+    // Write to the non-volatile memory
     uint64_t prev_serial_number_raw = nvm_serial_number_raw;
     nvm_serial_number_raw = NVM_WRITE_MEM_STS(num);
-    if (nvm_write_to_flash() != HAL_OK)
+    if (nvm_write_to_storage() != HAL_OK)
     {
         nvm_serial_number_raw = prev_serial_number_raw;
         return HAL_ERROR;
@@ -259,8 +266,8 @@ HAL_StatusTypeDef nvm_update_startup_cfg(uint8_t mode)
     nvm_stp_filter_code_raw = filter_code;
     nvm_stp_filter_mask_raw = filter_mask;
 
-    // Write to the flash
-    if (nvm_write_to_flash() != HAL_OK)
+    // Write to the non-volatile memory
+    if (nvm_write_to_storage() != HAL_OK)
     {
         nvm_stp_config_raw =      prev_stp_config_raw;
         nvm_stp_nom_bitrate_raw = prev_stp_nom_bitrate_raw;
@@ -273,72 +280,17 @@ HAL_StatusTypeDef nvm_update_startup_cfg(uint8_t mode)
     return HAL_OK;
 }
 
-// Write the RAM data to the data area in the flash memory
-// Note: No wear leveling — every write erases and rewrites the entire page,
-// consuming one flash erase cycle (~10,000–100,000 cycles rated). Acceptable
-// because config writes are infrequent in normal operation.
-HAL_StatusTypeDef nvm_write_to_flash(void)
+// Write the RAM data to the non-volatile memory
+HAL_StatusTypeDef nvm_write_to_storage(void)
 {
-    // Unlock the flash
-    HAL_FLASH_Unlock();
-    
-    // Erase the page
-    FLASH_EraseInitTypeDef erase;
-    erase.TypeErase = FLASH_TYPEERASE_PAGES;
-    erase.Banks = FLASH_BANK_1;
-    erase.Page = NVM_PAGE_NUMBER_DATA;
-    erase.NbPages = 1;
+    uint64_t data[NVM_IDX_NUM];
 
-    uint32_t error = 0;
-    if (HAL_FLASHEx_Erase(&erase, &error) != HAL_OK || error != NVM_ERASE_OK)
-    {
-        HAL_FLASH_Lock();
-        return HAL_ERROR;
-    }
+    data[NVM_IDX_SERIAL_NUMBER] =    nvm_serial_number_raw;
+    data[NVM_IDX_STP_CONFIG] =       nvm_stp_config_raw;
+    data[NVM_IDX_STP_NOM_BITRATE] =  nvm_stp_nom_bitrate_raw;
+    data[NVM_IDX_STP_DATA_BITRATE] = nvm_stp_data_bitrate_raw;
+    data[NVM_IDX_STP_FILTER_CODE] =  nvm_stp_filter_code_raw;
+    data[NVM_IDX_STP_FILTER_MASK] =  nvm_stp_filter_mask_raw;
 
-    // Write serial number to flash
-    if (HAL_FLASH_Program(FLASH_TYPEPROGRAM_DOUBLEWORD, NVM_ADDR_SERIAL_NUMBER, nvm_serial_number_raw) != HAL_OK)
-    {
-        HAL_FLASH_Lock();
-        return HAL_ERROR;
-    }
-
-    // Write startup config to flash
-    if (HAL_FLASH_Program(FLASH_TYPEPROGRAM_DOUBLEWORD, NVM_ADDR_STP_CONFIG, nvm_stp_config_raw) != HAL_OK)
-    {
-        HAL_FLASH_Lock();
-        return HAL_ERROR;
-    }
-
-    // Write nominal bitrate to flash
-    if (HAL_FLASH_Program(FLASH_TYPEPROGRAM_DOUBLEWORD, NVM_ADDR_STP_NOM_BITRATE, nvm_stp_nom_bitrate_raw) != HAL_OK)
-    {
-        HAL_FLASH_Lock();
-        return HAL_ERROR;
-    }
-
-    // Write data bitrate to flash
-    if (HAL_FLASH_Program(FLASH_TYPEPROGRAM_DOUBLEWORD, NVM_ADDR_STP_DATA_BITRATE, nvm_stp_data_bitrate_raw) != HAL_OK)
-    {
-        HAL_FLASH_Lock();
-        return HAL_ERROR;
-    }
-
-    // Write standard filter to flash
-    if (HAL_FLASH_Program(FLASH_TYPEPROGRAM_DOUBLEWORD, NVM_ADDR_STP_FILTER_CODE, nvm_stp_filter_code_raw) != HAL_OK)
-    {
-        HAL_FLASH_Lock();
-        return HAL_ERROR;
-    }
-
-    // Write extended filter to flash
-    if (HAL_FLASH_Program(FLASH_TYPEPROGRAM_DOUBLEWORD, NVM_ADDR_STP_FILTER_MASK, nvm_stp_filter_mask_raw) != HAL_OK)
-    {
-        HAL_FLASH_Lock();
-        return HAL_ERROR;
-    }
-
-    // Lock the flash
-    HAL_FLASH_Lock();
-    return HAL_OK;
+    return nvm_storage_write(data, NVM_IDX_NUM);
 }

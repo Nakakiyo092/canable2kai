@@ -17,7 +17,7 @@
 
 // Generate outgoing slcan messages.
 
-#include "stm32g4xx_hal.h"
+#include "board.h"
 #include "can.h"
 #include "generator.h"
 #include "led.h"

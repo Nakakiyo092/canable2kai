@@ -27,7 +27,7 @@ extern "C" {
 #endif
 
 /* Includes ------------------------------------------------------------------*/
-#include "stm32g4xx_hal.h"
+#include "board.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
@@ -57,10 +57,6 @@ void Error_Handler(void);
 /* USER CODE END EFP */
 
 /* Private defines -----------------------------------------------------------*/
-#define LED_RXD_Pin GPIO_PIN_15
-#define LED_RXD_GPIO_Port GPIOA
-#define LED_TXD_Pin GPIO_PIN_0            // For CANable2 clone
-#define LED_TXD_GPIO_Port GPIOA           // For CANable2 clone
 //#define LED_TXD_Pin GPIO_PIN_11         // Original pinout
 //#define LED_TXD_GPIO_Port GPIOB         // Original pinout
 

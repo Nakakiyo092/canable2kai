@@ -24,11 +24,18 @@
             "displayName": "CANable 2.0 (L2, STM32G431), debug build",
             "inherits": "canable2",
             "cacheVariables": { "FW_DEBUG": "ON" }
+        },
+        {
+            "name": "hadoucan",
+            "displayName": "Hadou-CAN (STM32H750), bring-up: LED blink only",
+            "inherits": "base",
+            "cacheVariables": { "BOARD": "hadoucan" }
         }
     ],
 
     "buildPresets": [
         { "name": "canable2", "configurePreset": "canable2" },
-        { "name": "canable2-debug", "configurePreset": "canable2-debug" }
+        { "name": "canable2-debug", "configurePreset": "canable2-debug" },
+        { "name": "hadoucan", "configurePreset": "hadoucan" }
     ]
 }

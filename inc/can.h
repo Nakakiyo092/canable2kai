@@ -18,7 +18,7 @@
 #ifndef CANABLE2KAI_CAN_H
 #define CANABLE2KAI_CAN_H
 
-#include "stm32g4xx_hal.h"
+#include "board.h"
 
 // Classic CAN / CANFD nominal bitrates
 enum CanBitrateNominal
